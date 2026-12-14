@@ -101,6 +101,9 @@ function renderCartPage() {
                 <span class="text-green-600">${total.toFixed(2)} €</span>
             </div>
             ${orderButton}
+            <button type="button" onclick="clearCart()" class="w-full text-center bg-red-50 text-red-500 hover:bg-red-100 font-semibold py-2.5 rounded-lg text-sm transition">
+                🗑️ Vider le panier
+            </button>
         </div>
     `;
 
@@ -117,6 +120,38 @@ window.removeFromCart = function (index) {
         updateCartBadge();
     }
     renderCartPage();
+};
+
+// --- VIDER TOUT LE PANIER ---
+function doClearCart() {
+    localStorage.removeItem('myCart');
+    if (typeof updateCartBadge === 'function') {
+        updateCartBadge();
+    }
+    renderCartPage();
+    if (typeof showToast === 'function') {
+        showToast('Panier vidé');
+    }
+}
+
+window.clearCart = function () {
+    const cart = JSON.parse(localStorage.getItem('myCart')) || [];
+    if (cart.length === 0) return;
+
+    // Confirmation avec la fenêtre centrée (définie dans princ1.js)
+    if (typeof showModal === 'function') {
+        showModal({
+            warn: true,
+            title: '🗑️ Vider le panier ?',
+            intro: `Les ${cart.length} article${cart.length > 1 ? 's' : ''} de votre panier seront supprimés.`,
+            buttons: [
+                { label: 'Annuler', primary: false },
+                { label: 'Tout supprimer', primary: true, onClick: doClearCart }
+            ]
+        });
+    } else {
+        doClearCart();
+    }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
