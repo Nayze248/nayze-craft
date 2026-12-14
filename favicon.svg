@@ -1,8 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#111827"/>
-  <g stroke="#3b82f6" stroke-width="5" stroke-linecap="round" fill="none">
-    <rect x="19" y="19" width="26" height="26" rx="4"/>
-    <path d="M27 10v9M37 10v9M27 45v9M37 45v9M10 27h9M10 37h9M45 27h9M45 37h9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#09090B" />
+  <g stroke="#F4F4F5" stroke-width="4" stroke-linecap="round">
+    <line x1="22" y1="8" x2="22" y2="14" />
+    <line x1="32" y1="8" x2="32" y2="14" />
+    <line x1="42" y1="8" x2="42" y2="14" />
+    <line x1="22" y1="50" x2="22" y2="56" />
+    <line x1="32" y1="50" x2="32" y2="56" />
+    <line x1="42" y1="50" x2="42" y2="56" />
+    <line x1="8" y1="22" x2="14" y2="22" />
+    <line x1="8" y1="32" x2="14" y2="32" />
+    <line x1="8" y1="42" x2="14" y2="42" />
+    <line x1="50" y1="22" x2="56" y2="22" />
+    <line x1="50" y1="32" x2="56" y2="32" />
+    <line x1="50" y1="42" x2="56" y2="42" />
   </g>
-  <rect x="27" y="27" width="10" height="10" rx="2" fill="#3b82f6"/>
+  <rect x="15" y="15" width="34" height="34" rx="6" fill="#27272A" stroke="#A1A1AA" stroke-width="3.5" />
+  <rect x="24" y="24" width="16" height="16" rx="3" fill="#FFFFFF" />
 </svg>
