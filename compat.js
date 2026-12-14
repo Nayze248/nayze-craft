@@ -15,21 +15,24 @@ const CATEGORIES = {
     case: 'Boîtier'
 };
 
+// Catégories où l'on peut ajouter plusieurs produits (ex. 2 kits de RAM)
+const MULTI_CATEGORIES = ['ram'];
+
 const PRODUCTS = {
     // --- Cartes mères : socket, type de RAM, format ---
-    'MSI B650 Gaming Plus WiFi':   { cat: 'mobo', socket: 'AM5',     ramType: 'DDR5', formFactor: 'ATX' },
-    'ASUS ROG Strix B760-F':       { cat: 'mobo', socket: 'LGA1700', ramType: 'DDR5', formFactor: 'ATX' },
-    'Gigabyte X670 AORUS ELITE':   { cat: 'mobo', socket: 'AM5',     ramType: 'DDR5', formFactor: 'ATX' },
+    'MSI B650 Gaming Plus WiFi':   { cat: 'mobo', socket: 'AM5',     ramType: 'DDR5', ramSlots: 4, formFactor: 'ATX' },
+    'ASUS ROG Strix B760-F':       { cat: 'mobo', socket: 'LGA1700', ramType: 'DDR5', ramSlots: 4, formFactor: 'ATX' },
+    'Gigabyte X670 AORUS ELITE':   { cat: 'mobo', socket: 'AM5',     ramType: 'DDR5', ramSlots: 4, formFactor: 'ATX' },
 
     // --- Processeurs : socket, types de RAM gérés ---
     'AMD Ryzen 7 7800X3D':         { cat: 'cpu', socket: 'AM5',     ramTypes: ['DDR5'] },
     'Intel Core i5-13600KF':       { cat: 'cpu', socket: 'LGA1700', ramTypes: ['DDR4', 'DDR5'], noIgpu: true },
     'AMD Ryzen 5 7600X':           { cat: 'cpu', socket: 'AM5',     ramTypes: ['DDR5'] },
 
-    // --- Mémoire RAM ---
-    'Corsair DDR5 32GB':           { cat: 'ram', ramType: 'DDR5' },
-    'G.Skill Trident Z5 32GB':     { cat: 'ram', ramType: 'DDR5' },
-    'Kingston Fury 16GB DDR4':     { cat: 'ram', ramType: 'DDR4' },
+    // --- Mémoire RAM : type, nombre de barrettes du kit (modules), capacité du kit (gb) ---
+    'Corsair DDR5 32GB':           { cat: 'ram', ramType: 'DDR5', modules: 2, gb: 32 },
+    'G.Skill Trident Z5 32GB':     { cat: 'ram', ramType: 'DDR5', modules: 2, gb: 32 },
+    'Kingston Fury 16GB DDR4':     { cat: 'ram', ramType: 'DDR4', modules: 2, gb: 16 },
 
     // --- Cartes graphiques : longueur (mm), alimentation recommandée (W) ---
     'NVIDIA RTX 4070 Super':       { cat: 'gpu', length: 244, psuReco: 650 },
@@ -67,7 +70,8 @@ function analyze(parts, opts) {
 
     const cpu = firstOf(parts, 'cpu');
     const mobo = firstOf(parts, 'mobo');
-    const ram = firstOf(parts, 'ram');
+    const rams = parts.filter(p => p.cat === 'ram');
+    const uniqueRams = rams.filter((p, i) => rams.findIndex(q => q.name === p.name) === i);
     const gpu = firstOf(parts, 'gpu');
     const psu = firstOf(parts, 'psu');
     const pcCase = firstOf(parts, 'case');
@@ -81,20 +85,56 @@ function analyze(parts, opts) {
     }
 
     // 2. RAM <-> carte mère (type de mémoire)
-    let ramVsMoboOk = true;
-    if (ram && mobo && ram.ramType !== mobo.ramType) {
-        ramVsMoboOk = false;
-        errors.push({
-            msg: `${ram.name} est de la ${ram.ramType}, mais ${mobo.name} n'accepte que de la ${mobo.ramType}.`,
-            names: [ram.name, mobo.name]
+    const badForMobo = [];
+    if (mobo) {
+        uniqueRams.forEach(r => {
+            if (r.ramType !== mobo.ramType) {
+                badForMobo.push(r.name);
+                errors.push({
+                    msg: `${r.name} est de la ${r.ramType}, mais ${mobo.name} n'accepte que de la ${mobo.ramType}.`,
+                    names: [r.name, mobo.name]
+                });
+            }
         });
     }
 
     // 3. RAM <-> processeur (évite le doublon avec la règle précédente)
-    if (ram && cpu && ramVsMoboOk && !cpu.ramTypes.includes(ram.ramType)) {
+    if (cpu) {
+        uniqueRams.forEach(r => {
+            if (!badForMobo.includes(r.name) && !cpu.ramTypes.includes(r.ramType)) {
+                errors.push({
+                    msg: `${cpu.name} ne gère pas la ${r.ramType} (types acceptés : ${cpu.ramTypes.join(' / ')}).`,
+                    names: [r.name, cpu.name]
+                });
+            }
+        });
+    }
+
+    // 3b. Plusieurs kits de RAM : on ne mélange pas DDR4 et DDR5
+    const ramTypes = Array.from(new Set(uniqueRams.map(r => r.ramType)));
+    if (ramTypes.length > 1) {
         errors.push({
-            msg: `${cpu.name} ne gère pas la ${ram.ramType} (types acceptés : ${cpu.ramTypes.join(' / ')}).`,
-            names: [ram.name, cpu.name]
+            msg: `On ne peut pas mélanger de la ${ramTypes.join(' et de la ')} dans la même configuration.`,
+            names: uniqueRams.map(r => r.name)
+        });
+    }
+
+    // 3c. Nombre total de barrettes <-> emplacements de la carte mère
+    if (mobo && rams.length > 0) {
+        const totalModules = rams.reduce((sum, r) => sum + r.modules, 0);
+        if (totalModules > mobo.ramSlots) {
+            errors.push({
+                msg: `${totalModules} barrettes de RAM au total, mais ${mobo.name} n'a que ${mobo.ramSlots} emplacements.`,
+                names: uniqueRams.map(r => r.name).concat([mobo.name])
+            });
+        }
+    }
+
+    // 3d. Kits de références différentes : possible, mais déconseillé (avertissement)
+    if (uniqueRams.length > 1 && ramTypes.length === 1) {
+        warnings.push({
+            msg: `Vous combinez des kits de RAM différents (${uniqueRams.map(r => r.name).join(' + ')}). Cela fonctionne souvent, mais des kits identiques sont plus stables : pour 4 barrettes, mieux vaut prendre 2 fois le même kit.`,
+            names: uniqueRams.map(r => r.name)
         });
     }
 
@@ -139,8 +179,10 @@ window.checkAddToCart = function (cart, name) {
     const product = PRODUCTS[name];
     if (!product) return { errors: [], warnings: [], replaced: null };
 
-    // Un seul composant par catégorie : l'ancien serait remplacé
-    const replaced = cart.find(i => PRODUCTS[i.name] && PRODUCTS[i.name].cat === product.cat) || null;
+    // Un seul composant par catégorie (sauf MULTI_CATEGORIES) : l'ancien serait remplacé
+    const replaced = MULTI_CATEGORIES.includes(product.cat)
+        ? null
+        : (cart.find(i => PRODUCTS[i.name] && PRODUCTS[i.name].cat === product.cat) || null);
     const others = cart.filter(i => i !== replaced);
     const parts = partsFromCart(others).concat([Object.assign({ name: name }, product)]);
 
